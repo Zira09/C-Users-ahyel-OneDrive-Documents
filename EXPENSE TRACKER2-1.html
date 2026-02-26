@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Advanced Expense Tracker</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<style>
+/* ===== BASE THEME ===== */
+:root{
+  --bg: linear-gradient(135deg,#4f8cff,#6a11cb);
+  --card: #f4f6f9;
+  --text: #111;
+  --muted: #e5e7eb;
+  --primary: #2563eb;
+}
+
+/* ===== DARK MODE ===== */
+body.dark{
+  --bg: #121212;
+  --card: #1e1e1e;
+  --text: #f5f5f5;
+  --muted: #374151;
+}
+
+*{ box-sizing: border-box; }
+
+body{
+  margin:0;
+  font-family: Arial, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display:flex;
+  justify-content:center;
+  padding:20px;
+  transition: background .3s, color .3s;
+}
+
+.container{
+  background: var(--card);
+  width:100%;
+  max-width:1000px;
+  border-radius:22px;
+  padding:24px;
+  box-shadow:0 20px 50px rgba(0,0,0,.2);
+}
+
+/* ===== HEADER ===== */
+h2{ text-align:center; margin: 8px 0 20px; }
+
+/* ===== FORM ===== */
+.form{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:10px;
+}
+
+input, select{
+  width:100%;
+  padding:12px;
+  border-radius:10px;
+  border:1px solid #ccc;
+  background: transparent;
+  color: var(--text);
+}
+
+.actions{
+  grid-column: 1 / -1;
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+button{
+  padding:10px 14px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  font-weight:700;
+}
+
+.add{ background: var(--primary); color:#fff; flex:1; }
+.clear{ background:#555; color:#fff; }
+.darkBtn{ background:#111; color:#fff; }
+.edit{ background:#f59e0b; color:#fff; }
+.delete{ background:#ef4444; color:#fff; }
+
+/* ===== FILTERS ===== */
+.filters{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:10px;
+  margin-top:10px;
+}
+
+/* ===== TABLE ===== */
+table{
+  width:100%;
+  margin-top:16px;
+  border-collapse:collapse;
+  background:#fff;
+  border-radius:14px;
+  overflow:hidden;
+}
+
+body.dark table{ background:#111827; }
+
+th{
+  background: var(--muted);
+  padding:12px;
+}
+
+td{
+  padding:12px;
+  text-align:center;
+  border-bottom:1px solid #e5e7eb;
+}
+
+.total{
+  text-align:right;
+  font-weight:800;
+  margin-top:10px;
+  font-size:18px;
+}
+
+/* ===== ROW ANIMATION ===== */
+@keyframes fadeIn{
+  from{ opacity:0; transform: translateY(10px); }
+  to{ opacity:1; transform: translateY(0); }
+}
+.animate-row{ animation: fadeIn .35s ease-in-out; }
+
+/* ===== NOTIFICATION ===== */
+#notification{
+  position:fixed;
+  top:16px; right:16px;
+  background:#2563eb;
+  color:#fff;
+  padding:12px 14px;
+  border-radius:10px;
+  display:none;
+  z-index:9999;
+}
+
+/* ===== CHART ===== */
+.chart-wrap{
+  max-width:420px;
+  margin:24px auto 0;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 700px){
+  .form{ grid-template-columns: 1fr; }
+  .filters{ grid-template-columns: 1fr; }
+  th, td{ font-size:12px; padding:8px; }
+}
+</style>
+</head>
+<body>
+
+<div id="notification"></div>
+
+<div class="container">
+  <h2>Advanced Expense Tracker</h2>
+
+  <div class="form">
+    <select id="category">
+      <option value="">Select Category</option>
+      <option>Food</option>
+      <option>Transport</option>
+      <option>Data</option>
+      <option>School</option>
+    </select>
+
+    <input type="number" id="amount" placeholder="Enter Amount"/>
+
+    <div class="actions">
+      <button class="add" onclick="addExpense()">Add Expense</button>
+      <button class="clear" onclick="clearAll()">Clear All</button>
+      <button class="darkBtn" onclick="toggleDark()">Toggle Dark Mode</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <input type="text" id="search" placeholder="Search..." onkeyup="searchExpense()"/>
+    <select id="monthFilter" onchange="filterMonth()">
+      <option value="">Filter by Month</option>
+      <option value="0">January</option>
+      <option value="1">February</option>
+      <option value="2">March</option>
+      <option value="3">April</option>
+      <option value="4">May</option>
+      <option value="5">June</option>
+      <option value="6">July</option>
+      <option value="7">August</option>
+      <option value="8">September</option>
+      <option value="9">October</option>
+      <option value="10">November</option>
+      <option value="11">December</option>
+    </select>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Category</th>
+        <th>Amount</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="list"></tbody>
+  </table>
+
+  <div class="total">Total: ₦ <span id="total">0</span></div>
+
+  <div class="chart-wrap">
+    <canvas id="chart"></canvas>
+  </div>
+</div>
+
+<script>
+let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+let editingIndex = null;
+let chart;
+
+function save(){
+  localStorage.setItem("expenses", JSON.stringify(expenses));
+}
+
+function notify(msg){
+  const n = document.getElementById("notification");
+  n.textContent = msg;
+  n.style.display = "block";
+  setTimeout(()=> n.style.display="none", 2200);
+}
+
+function addExpense(){
+  const category = document.getElementById("category").value;
+  const amount = parseFloat(document.getElementById("amount").value);
+
+  if(!category || !amount){
+    notify("Please fill all fields ❌");
+    return;
+  }
+
+  const date = new Date().toLocaleDateString();
+
+  if(editingIndex !== null){
+    expenses[editingIndex] = { category, amount, date };
+    editingIndex = null;
+  } else {
+    expenses.push({ category, amount, date });
+  }
+
+  document.getElementById("category").value = "";
+  document.getElementById("amount").value = "";
+
+  save();
+  render();
+  notify("Saved ✅");
+}
+
+function deleteExpense(i){
+  expenses.splice(i,1);
+  save();
+  render();
+  notify("Deleted 🗑");
+}
+
+function editExpense(i){
+  const e = expenses[i];
+  document.getElementById("category").value = e.category;
+  document.getElementById("amount").value = e.amount;
+  editingIndex = i;
+}
+
+function clearAll(){
+  expenses = [];
+  save();
+  render();
+  notify("All cleared");
+}
+
+function render(filtered = expenses){
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  let total = 0;
+
+  filtered.forEach((e,i)=>{
+    total += e.amount;
+    const tr = document.createElement("tr");
+    tr.className = "animate-row";
+    tr.innerHTML = `
+      <td>${e.date}</td>
+      <td>${e.category}</td>
+      <td>₦${e.amount}</td>
+      <td>
+        <button class="edit" onclick="editExpense(${i})"><i class="fa fa-pen"></i></button>
+        <button class="delete" onclick="deleteExpense(${i})"><i class="fa fa-trash"></i></button>
+      </td>
+    `;
+    list.appendChild(tr);
+  });
+
+  document.getElementById("total").textContent = total;
+  updateChart();
+}
+
+function searchExpense(){
+  const q = document.getElementById("search").value.toLowerCase();
+  const filtered = expenses.filter(e => e.category.toLowerCase().includes(q));
+  render(filtered);
+}
+
+function filterMonth(){
+  const m = document.getElementById("monthFilter").value;
+  if(m === "") return render();
+  const filtered = expenses.filter(e => new Date(e.date).getMonth() == m);
+  render(filtered);
+}
+
+function toggleDark(){
+  document.body.classList.toggle("dark");
+}
+
+function updateChart(){
+  if(chart) chart.destroy();
+  const totals = {};
+  expenses.forEach(e => totals[e.category] = (totals[e.category] || 0) + e.amount);
+
+  chart = new Chart(document.getElementById("chart"), {
+    type: "pie",
+    data: {
+      labels: Object.keys(totals),
+      datasets: [{ data: Object.values(totals) }]
+    }
+  });
+}
+
+render();
+</script>
+</body>
+</html>
